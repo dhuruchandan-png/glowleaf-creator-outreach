@@ -7,7 +7,8 @@ jobs:
   tick:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/tick"
+      - run: |
+          curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/tick"
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: https://glowleaf-creator-outreach-project-81d9.vercel.app
