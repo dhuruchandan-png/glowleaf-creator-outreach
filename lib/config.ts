@@ -1,0 +1,26 @@
+const int = (v: string | undefined, d: number) => {
+  const n = Number(v);
+  return v && Number.isFinite(n) && n >= 0 ? n : d;
+};
+
+export const cfg = () => {
+  const hasResend = !!process.env.RESEND_API_KEY;
+  const wanted = (process.env.EMAIL_MODE || "live").toLowerCase();
+  let emailMode: "live" | "redirect" | "log" = wanted === "redirect" ? "redirect" : wanted === "log" ? "log" : "live";
+  if (!hasResend) emailMode = "log";
+  if (emailMode === "redirect" && !process.env.EMAIL_REDIRECT_TO) emailMode = "log";
+  return {
+    emailMode,
+    hasResend,
+    hasGemini: !!process.env.GEMINI_API_KEY,
+    geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    from: process.env.EMAIL_FROM || "Glowleaf Partnerships <onboarding@resend.dev>",
+    inboundDomain: process.env.INBOUND_DOMAIN || "inbound.example.com",
+    redirectTo: process.env.EMAIL_REDIRECT_TO || "",
+    reminderMin: int(process.env.REMINDER_AFTER_MIN, 30),
+    noResponseMin: int(process.env.NO_RESPONSE_AFTER_MIN, 30),
+    deadlineMin: int(process.env.CAMPAIGN_DEADLINE_MIN, 110),
+    appUrl: process.env.NEXT_PUBLIC_APP_URL || "",
+    commit: (process.env.VERCEL_GIT_COMMIT_SHA || "dev").slice(0, 7),
+  };
+};
