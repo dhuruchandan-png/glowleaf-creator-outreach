@@ -29,7 +29,7 @@ export default function About() {
     <div className="space-y-8">
       <h1 className="text-3xl font-bold">About</h1>
       <p className="max-w-2xl">AI reads replies. Code decides. Templates speak. People decide everything outside the pre-approved fee range.</p>
-      <img src="/component-map.png" alt="Glowleaf Creator Outreach component map" className="card w-full" />
+      <img src="/component-map.png" alt="Glowleaf Creator Outreach component map" className="card w-full p-2" />
       <section><h2 className="font-bold mb-2">The rules</h2><ol className="list-decimal pl-5 space-y-1 text-sm max-w-3xl">{RULES.map((r) => <li key={r}>{r}</li>)}</ol></section>
       <section><h2 className="font-bold mb-2">Assumptions</h2><ul className="list-disc pl-5 space-y-1 text-sm max-w-3xl">{ASSUMPTIONS.map((r) => <li key={r}>{r}</li>)}</ul></section>
     </div>
