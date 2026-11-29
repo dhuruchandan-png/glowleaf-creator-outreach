@@ -21,6 +21,8 @@ export default function Home() {
   const [notified, setNotified] = useState<string[]>([]);
   const [camps, setCamps] = useState<Camp[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
+  const [fixtures, setFixtures] = useState<{ name: string; label: string; expect: string; note: string }[]>([]);
+  const [fixture, setFixture] = useState("sample_4_invites.xlsx");
   const [filter, setFilter] = useState("ALL");
   const [sort, setSort] = useState("newest");
 
@@ -29,6 +31,7 @@ export default function Home() {
     catch { setLoadErr("Could not load recent campaigns."); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { fetch("/api/fixtures").then((r) => r.json()).then((j) => setFixtures(j.fixtures ?? [])).catch(() => setFixtures([])); }, []);
 
   async function send(f: File) {
     setBusy(true); setErrors(null); setNotified([]);
@@ -44,10 +47,14 @@ export default function Home() {
     } catch { setErrors([{ message: "Could not reach the server. Nothing was sent." }]); }
     finally { setBusy(false); }
   }
-  async function trySample() {
-    const blob = await (await fetch("/api/sample")).blob();
-    await send(new File([blob], "sample_4_invites.xlsx"));
+  async function runFixture(name: string) {
+    try {
+      const blob = await (await fetch(`/api/fixtures/${encodeURIComponent(name)}`)).blob();
+      await send(new File([blob], name));
+    } catch { setErrors([{ message: "Could not load that test file." }]); }
   }
+  const trySample = () => runFixture("sample_4_invites.xlsx");
+  const chosen = fixtures.find((f) => f.name === fixture);
 
   const stats = useMemo(() => {
     const c = camps ?? [];
@@ -89,6 +96,20 @@ export default function Home() {
             <p className="mt-1 text-sm muted">{s.d}</p>
           </div>
         ))}
+      </section>
+
+      <section className="card p-6" data-testid="test-files">
+        <h2 className="font-bold text-lg">Run a test file</h2>
+        <p className="text-sm muted">Pick any prepared file and run it through the real upload pipeline.</p>
+        <div className="mt-3 flex flex-wrap gap-3 items-center">
+          <select data-testid="fixture-select" aria-label="Test file" className="select min-w-[18rem]" value={fixture} onChange={(e) => setFixture(e.target.value)}>
+            <optgroup label="Valid files">{fixtures.filter((f) => f.expect === "accepted").map((f) => <option key={f.name} value={f.name}>{f.label}</option>)}</optgroup>
+            <optgroup label="Files that must be rejected">{fixtures.filter((f) => f.expect !== "accepted").map((f) => <option key={f.name} value={f.name}>{f.label}</option>)}</optgroup>
+          </select>
+          <button data-testid="fixture-run" className="btn" disabled={busy || !chosen} onClick={() => runFixture(fixture)}>Run test file</button>
+          <a className="text-sm underline" href={`/api/fixtures/${encodeURIComponent(fixture)}`}>Download</a>
+        </div>
+        {chosen && <p data-testid="fixture-note" className="mt-2 text-sm"><b>Expected:</b> {chosen.note}</p>}
       </section>
 
       <section className="card p-6" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}

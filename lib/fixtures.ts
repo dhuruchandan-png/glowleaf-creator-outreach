@@ -67,3 +67,22 @@ export const FIXTURES: Record<string, () => Buffer | string> = {
     }),
   "not_excel.txt": () => "creator_id,name\nC001,Riya\n",
 };
+
+export const FIXTURE_INFO: { name: string; label: string; expect: "accepted" | "rejected" | "bad_file"; note: string }[] = [
+  { name: "sample_4_invites.xlsx", label: "Sample: 4 invites (demo file)", expect: "accepted", note: "Accepted: 4 invitations, 4 INVITE emails." },
+  { name: "valid_15_invites.xlsx", label: "Valid: 15 invites", expect: "accepted", note: "Accepted: 15 invitations with mixed fees." },
+  { name: "messy_headers.xlsx", label: "Messy headers, ₹ fees, Excel dates", expect: "accepted", note: "Accepted: headers, fee formats and dates are normalised." },
+  { name: "Glowleaf_Input_Template.xlsx", label: "The blank template (1 example row)", expect: "accepted", note: "Accepted: one invitation." },
+  { name: "missing_invitations_sheet.xlsx", label: "Missing Invitations sheet", expect: "rejected", note: "Rejected: MISSING_SHEET. Nothing sent to creators." },
+  { name: "missing_creators_sheet.xlsx", label: "Missing Creators sheet", expect: "rejected", note: "Rejected: MISSING_SHEET. Nothing sent to creators." },
+  { name: "unknown_creator.xlsx", label: "Invitation for unknown creator", expect: "rejected", note: "Rejected: INVITE_UNKNOWN_CREATOR." },
+  { name: "creator_no_email.xlsx", label: "Creator with no email", expect: "rejected", note: "Rejected: CREATOR_NO_EMAIL." },
+  { name: "invite_no_manager_email.xlsx", label: "Invitation with no manager email", expect: "rejected", note: "Rejected: INVITE_NO_MANAGER_EMAIL." },
+  { name: "duplicate_invite_id.xlsx", label: "Duplicate invite ID", expect: "rejected", note: "Rejected: INVITE_DUPLICATE_ID." },
+  { name: "fee_not_number.xlsx", label: "Fee is not a number", expect: "rejected", note: "Rejected: FEE_NOT_NUMBER." },
+  { name: "standard_above_max.xlsx", label: "Standard fee above max", expect: "rejected", note: "Rejected: FEE_STANDARD_ABOVE_MAX." },
+  { name: "missing_column.xlsx", label: "Missing max_fee column", expect: "rejected", note: "Rejected: MISSING_COLUMN." },
+  { name: "empty_invitations.xlsx", label: "Empty Invitations sheet", expect: "rejected", note: "Rejected: EMPTY_SHEET." },
+  { name: "multiple_errors.xlsx", label: "Many errors at once", expect: "rejected", note: "Rejected: every error is listed, not just the first." },
+  { name: "not_excel.txt", label: "Not an Excel file (.txt)", expect: "bad_file", note: "Refused with 400 BAD_FILE_TYPE; no campaign is created." },
+];

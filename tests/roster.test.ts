@@ -50,3 +50,13 @@ describe("roster validation", () => {
     expect(parse("unknown_creator.xlsx").errors[0].message).toBe("Invitations row 5 (INV-004): creator C009 is not on the Creators sheet.");
   });
 });
+
+import { FIXTURE_INFO } from "@/lib/fixtures";
+describe("every listed test file behaves as documented", () => {
+  it.each(FIXTURE_INFO.map((f) => [f.name, f.expect] as const))("%s -> %s", (name, expect_) => {
+    const r = parse(name);
+    if (expect_ === "accepted") expect(r.errors).toEqual([]);
+    else expect(r.errors.length).toBeGreaterThan(0);
+    if (expect_ === "bad_file") expect(r.errors[0].code).toBe("BAD_FILE_TYPE");
+  });
+});
