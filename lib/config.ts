@@ -13,7 +13,7 @@ export const cfg = () => {
     emailMode,
     hasResend,
     hasGemini: !!process.env.GEMINI_API_KEY,
-    geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    geminiModel: process.env.GEMINI_MODEL || "gemini-flash-latest",
     from: process.env.EMAIL_FROM || "Glowleaf Partnerships <onboarding@resend.dev>",
     inboundDomain: process.env.INBOUND_DOMAIN || "inbound.example.com",
     redirectTo: process.env.EMAIL_REDIRECT_TO || "",
