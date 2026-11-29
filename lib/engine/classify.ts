@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 import { cfg } from "../config";
 import { extractFeeCandidates } from "../fees";
@@ -46,15 +45,15 @@ Examples (reply -> JSON):
 Add a one-sentence "reasoning" field.`;
 
 const RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+  type: "OBJECT",
   properties: {
-    intent: { type: Type.STRING, enum: ["ACCEPT", "COUNTER", "WANTS_MORE", "DECLINE", "UNCLEAR", "QUESTION", "OPT_OUT"] },
-    fee: { type: Type.INTEGER, nullable: true },
-    fee_quote: { type: Type.STRING, nullable: true },
-    extra_requests: { type: Type.ARRAY, items: { type: Type.STRING, enum: ["exclusivity", "ad_usage", "other_terms"] } },
-    extra_request_quote: { type: Type.STRING, nullable: true },
-    opt_out: { type: Type.BOOLEAN },
-    reasoning: { type: Type.STRING },
+    intent: { type: "STRING", enum: ["ACCEPT", "COUNTER", "WANTS_MORE", "DECLINE", "UNCLEAR", "QUESTION", "OPT_OUT"] },
+    fee: { type: "INTEGER", nullable: true },
+    fee_quote: { type: "STRING", nullable: true },
+    extra_requests: { type: "ARRAY", items: { type: "STRING", enum: ["exclusivity", "ad_usage", "other_terms"] } },
+    extra_request_quote: { type: "STRING", nullable: true },
+    opt_out: { type: "BOOLEAN" },
+    reasoning: { type: "STRING" },
   },
   required: ["intent", "fee", "fee_quote", "extra_requests", "extra_request_quote", "opt_out"],
 };
@@ -64,17 +63,24 @@ export type Generate = (reply: string, ctx: ReplyContext) => Promise<string>;
 function geminiGenerate(): Generate | null {
   const { hasGemini, geminiModel } = cfg();
   if (!hasGemini) return null;
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  // REST call (same endpoint the SDK uses); avoids SDK/key-format mismatches.
   return async (reply, ctx) => {
-    const call = ai.models.generateContent({
-      model: geminiModel,
-      contents: `Context: ${JSON.stringify(ctx)}\n\n<creator_reply>\n${reply}\n</creator_reply>`,
-      config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA, temperature: 0 },
-    });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("gemini timeout")), 15000); });
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
     try {
-      return (await Promise.race([call, timeout])).text ?? "";
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
+        signal: ctl.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: [{ role: "user", parts: [{ text: `Context: ${JSON.stringify(ctx)}\n\n<creator_reply>\n${reply}\n</creator_reply>` }] }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA },
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(`gemini ${res.status}: ${j?.error?.message ?? "error"}`.slice(0, 160));
+      return j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
     } finally {
       clearTimeout(timer);
     }
