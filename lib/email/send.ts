@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { gmailSend } from "../google";
 import { cfg } from "../config";
 import { q } from "../db";
 import type { EmailKind } from "../types";
@@ -88,6 +89,13 @@ export async function sendEmail(o: Outgoing): Promise<Sent> {
   if (mode === "log") {
     return { id: await record(o, mode, "logged", deliveredTo), status: "logged", subject: o.rendered.subject };
   }
+  if (mode === "gmail") {
+    await pace();
+    let err: string | undefined; let id: string | undefined;
+    try { const g = await gmailSend({ to: o.to, subject: o.rendered.subject, text: o.rendered.text, html: o.rendered.html, fromName: cfg().from.match(/^([^<]+)</)?.[1]?.trim() }); id = g.id; }
+    catch (e) { err = e instanceof Error ? e.message : String(e); console.error("gmail send failed", o.kind, err); }
+    return { id: await record(o, mode, err ? "failed" : "sent", o.to, id, err ? (err === "GMAIL_NOT_CONNECTED" ? "Gmail is not connected. Connect it in Settings." : err) : null, o.rendered.text), status: err ? "failed" : "sent", subject: o.rendered.subject, error: err };
+  }
   const r = await sendOneLive(p);
   const status = r.error ? "failed" : mode === "redirect" ? "redirected" : "sent";
   if (r.error) console.error("email send failed", o.kind, r.error);
@@ -98,7 +106,7 @@ export async function sendEmail(o: Outgoing): Promise<Sent> {
 export async function sendBatch(list: Outgoing[]): Promise<Sent[]> {
   const mode = cfg().emailMode;
   const out: Sent[] = [];
-  if (mode === "log") {
+  if (mode === "log" || mode === "gmail") {
     for (const o of list) out.push(await sendEmail(o));
     return out;
   }

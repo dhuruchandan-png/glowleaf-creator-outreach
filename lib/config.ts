@@ -6,8 +6,10 @@ const int = (v: string | undefined, d: number) => {
 export const cfg = () => {
   const hasResend = !!process.env.RESEND_API_KEY;
   const wanted = (process.env.EMAIL_MODE || "live").toLowerCase();
-  let emailMode: "live" | "redirect" | "log" = wanted === "redirect" ? "redirect" : wanted === "log" ? "log" : "live";
-  if (!hasResend) emailMode = "log";
+  const hasGoogle = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  let emailMode: "live" | "redirect" | "log" | "gmail" = wanted === "gmail" ? "gmail" : wanted === "redirect" ? "redirect" : wanted === "log" ? "log" : "live";
+  if (emailMode === "gmail" && !hasGoogle) emailMode = "log";
+  else if (emailMode !== "gmail" && !hasResend) emailMode = "log";
   if (emailMode === "redirect" && !process.env.EMAIL_REDIRECT_TO) emailMode = "log";
   return {
     emailMode,

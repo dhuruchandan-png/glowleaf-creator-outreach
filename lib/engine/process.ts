@@ -13,7 +13,7 @@ export interface ReplyInput {
   body: string;
   from?: string | null;
   subject?: string | null;
-  source: "resend" | "simulated";
+  source: "resend" | "simulated" | "gmail";
   providerId?: string | null;
 }
 

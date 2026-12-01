@@ -127,3 +127,6 @@ Without a verified domain Resend only delivers to the account owner's address. U
 ## Dashboard, walkthrough and trials
 - `/dashboard` live KPIs, outcome mix, activity (from `/api/stats`); `/settings` theme, density, animations, auto-refresh (browser-only); `/how-it-works` stepper plus a reply playground (`POST /api/explain`, stateless).
 - `npm test` includes 640 seeded negotiation trials (`lib/trials.ts`). `npm run trials -- <BASE_URL> 600 [rules|ai]` replays them against a live deployment.
+
+## Gmail OAuth email (send and receive)
+Set `EMAIL_MODE=gmail`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. In Google Cloud Console enable the Gmail API, create a Web OAuth client with redirect URI `<APP_URL>/api/google/callback`, scopes `gmail.send` and `gmail.readonly`. Then open `<APP_URL>/api/google/connect?key=<CRON_SECRET>` once (or Settings → Connect Gmail). Invites, replies, escalations and the summary are sent from that mailbox. Creator replies are read from its inbox on every tick (and when a campaign page is open), matched by the `[INV-xxx]` subject tag AND the creator's address, and run through the same engine as simulated replies. Anything else in the inbox is stored as unmatched and never acted on.

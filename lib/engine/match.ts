@@ -33,7 +33,7 @@ export async function matchInvitation(m: MatchInput): Promise<{ id: string | nul
   return { id: null, invite_id: tag };
 }
 
-export async function storeUnmatched(body: string, from: string | null, subject: string | null, source: "resend" | "simulated", providerId?: string | null) {
+export async function storeUnmatched(body: string, from: string | null, subject: string | null, source: "resend" | "simulated" | "gmail", providerId?: string | null) {
   await q(
     "insert into messages(source,provider_id,from_email,subject,body,ignored_reason,handled) values ($1,$2,$3,$4,$5,'unmatched',true) on conflict (provider_id) do nothing",
     [source, providerId ?? null, from, subject, body.slice(0, 20000)],

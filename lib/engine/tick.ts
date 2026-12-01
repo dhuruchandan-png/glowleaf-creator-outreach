@@ -1,4 +1,5 @@
 import { cfg } from "../config";
+import { pollInbox } from "../email/gmailInbox";
 import { q } from "../db";
 import { renderSummary } from "../email/templates";
 import { sendEmail } from "../email/send";
@@ -6,13 +7,17 @@ import { FINAL } from "../types";
 import { dispatch } from "./outbound";
 import { invitationsOf, logEvent, saveState, stateOf, summaryLine, type InvRow } from "./repo";
 
-export interface TickResult { ok: true; reminders: number; no_response: number; summaries: number }
+export interface TickResult { ok: true; reminders: number; no_response: number; summaries: number; inbound?: { handled: number; unmatched: number; error?: string } }
 const mins = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 60000;
 
 /** Idempotent and safe to run in parallel: every transition is an optimistic-locked update. */
 export async function runTick(now = new Date(), campaignId?: string): Promise<TickResult> {
   const c = cfg();
   const res: TickResult = { ok: true, reminders: 0, no_response: 0, summaries: 0 };
+  if (c.emailMode === "gmail") {
+    const p = await pollInbox();
+    if (p.polled) res.inbound = { handled: p.handled, unmatched: p.unmatched, error: p.error };
+  }
   const camps = await q<{ id: string; deadline_at: Date | null }>(
     `select id, deadline_at from campaigns where status='ACTIVE' ${campaignId ? "and id=$1" : ""}`,
     campaignId ? [campaignId] : [],
