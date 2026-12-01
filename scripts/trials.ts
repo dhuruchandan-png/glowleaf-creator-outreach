@@ -8,7 +8,7 @@ const MODE = process.argv[4] === "ai" ? "ai" : "rules";
 
 const step: Step = async (reply, state, roster) => {
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(`${BASE}/api/explain`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reply, standard_fee: roster.standard_fee, max_fee: roster.max_fee, deliverables: roster.deliverables, mode: MODE, state }) });
+    const r = await fetch(`${BASE}/api/explain`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reply, standard_fee: roster.standard_fee, max_fee: roster.max_fee, deliverables: roster.deliverables, mode: MODE, state }), signal: AbortSignal.timeout(30000) });
     if (r.ok) { const j = await r.json(); return { guarded: j.guarded, rule: j.rule, state: j.state, emails: j.emails }; }
     if (attempt >= 2 || r.status < 500 && r.status !== 429) throw new Error(`HTTP ${r.status} ${await r.text()}`);
     await new Promise((res) => setTimeout(res, 500 * (attempt + 1)));
