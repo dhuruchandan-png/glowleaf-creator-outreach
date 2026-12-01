@@ -12,6 +12,8 @@ export interface Outgoing {
   to: string;
   rendered: Rendered;
   replyTo?: string;
+  attempts?: number;
+  retryOf?: string;
 }
 export interface Sent { id: string; status: "sent" | "failed" | "logged" | "redirected" | "blocked"; subject: string; error?: string }
 
@@ -30,9 +32,9 @@ export const replyToFor = (invitationId: string) => `reply+${invitationId}@${cfg
 
 async function record(o: Outgoing, mode: string, status: string, deliveredTo: string, providerId?: string | null, error?: string | null, text?: string) {
   const rows = await q<{ id: string }>(
-    `insert into emails(campaign_id,invitation_id,kind,to_email,delivered_to,subject,text_body,mode,status,provider_id,error)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-    [o.campaign_id, o.invitation_id, o.kind, o.to, deliveredTo, o.rendered.subject, text ?? o.rendered.text, mode, status, providerId ?? null, error ?? null],
+    `insert into emails(campaign_id,invitation_id,kind,to_email,delivered_to,subject,text_body,mode,status,provider_id,error,attempts,retry_of,html_body)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
+    [o.campaign_id, o.invitation_id, o.kind, o.to, deliveredTo, o.rendered.subject, text ?? o.rendered.text, mode, status, providerId ?? null, error ?? null, o.attempts ?? 1, o.retryOf ?? null, o.rendered.html],
   );
   return rows[0].id;
 }
@@ -90,6 +92,13 @@ export async function sendEmail(o: Outgoing): Promise<Sent> {
     return { id: await record(o, mode, "logged", deliveredTo), status: "logged", subject: o.rendered.subject };
   }
   if (mode === "gmail") {
+    // Protect the mailbox: stay under Gmail's daily sending limit instead of getting the account throttled.
+    const used = Number((await q<{ n: string }>("select count(*) n from emails where mode='gmail' and status='sent' and created_at > now() - interval '24 hours'"))[0].n);
+    if (used >= cfg().gmailDailyCap) {
+      const msg = `DAILY_CAP_REACHED: ${used} emails sent in 24 h (cap ${cfg().gmailDailyCap}). Retry later.`;
+      console.error("gmail send blocked", msg);
+      return { id: await record(o, mode, "failed", o.to, null, msg, o.rendered.text), status: "failed", subject: o.rendered.subject, error: msg };
+    }
     await pace();
     let err: string | undefined; let id: string | undefined;
     try { const g = await gmailSend({ to: o.to, subject: o.rendered.subject, text: o.rendered.text, html: o.rendered.html, fromName: cfg().from.match(/^([^<]+)</)?.[1]?.trim() }); id = g.id; }

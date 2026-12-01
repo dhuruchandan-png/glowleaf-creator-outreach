@@ -123,3 +123,16 @@ export async function listInbound(from: string[]): Promise<InboundMail[]> {
   }
   return out;
 }
+
+/** Delivery-failure notices that mention one of the addresses we sent to. Other mail is never searched. */
+export async function listBounces(recipients: string[]): Promise<InboundMail[]> {
+  const addrs = recipients.filter((a) => /^[^\s()"]+@[^\s()"]+$/.test(a)).slice(0, 100);
+  if (!addrs.length) return [];
+  const list = await gm(`/messages?${new URLSearchParams({ q: `in:inbox newer_than:2d from:(mailer-daemon OR postmaster) (${addrs.join(" OR ")})`, maxResults: "20" })}`);
+  const out: InboundMail[] = [];
+  for (const { id } of (list.messages ?? []) as { id: string }[]) {
+    if ((await q("select 1 from messages where provider_id=$1", [`gmail:${id}`])).length) continue;
+    out.push(parseGmailMessage(id, await gm(`/messages/${id}?format=full`)));
+  }
+  return out;
+}

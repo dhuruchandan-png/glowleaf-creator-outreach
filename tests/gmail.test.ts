@@ -101,10 +101,12 @@ describe("Gmail send and receive through the agentic flow", () => {
     const before = sentRaw.length;
     const p = await pollInbox();
     expect(p).toMatchObject({ polled: true, handled: 2, unmatched: 1 });
-    // the search is limited to the creators we wrote to
-    expect(listQueries).toHaveLength(1);
-    expect(listQueries[0]).toMatch(/^in:inbox newer_than:7d \(from:[^ ]+( OR from:[^ ]+)*\)$/);
-    expect(listQueries[0]).toContain(`from:${(await q<{ email: string }>("select email from creators where campaign_id=$1 limit 1", [cid]))[0].email.toLowerCase()}`);
+    // both searches are limited to addresses we wrote to or heard from: replies from creators, failure notices naming them
+    const replyQueries = listQueries.filter((x) => !x.includes("mailer-daemon"));
+    expect(replyQueries).toHaveLength(1);
+    expect(replyQueries[0]).toMatch(/^in:inbox newer_than:7d \(from:[^ ]+( OR from:[^ ]+)*\)$/);
+    expect(replyQueries[0]).toContain(`from:${(await q<{ email: string }>("select email from creators where campaign_id=$1 limit 1", [cid]))[0].email.toLowerCase()}`);
+    expect(listQueries.filter((x) => x.includes("mailer-daemon"))).toHaveLength(1);
 
     const after = Object.fromEntries((await invitationsOf(cid)).map((i) => [i.invite_id, i]));
     expect(after["INV-001"]).toMatchObject({ status: "CONFIRMED", agreed_fee: 12000 });

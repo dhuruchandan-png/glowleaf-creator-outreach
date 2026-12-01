@@ -22,6 +22,7 @@ export const cfg = () => {
     reminderMin: int(process.env.REMINDER_AFTER_MIN, 30),
     noResponseMin: int(process.env.NO_RESPONSE_AFTER_MIN, 30),
     deadlineMin: int(process.env.CAMPAIGN_DEADLINE_MIN, 110),
+    gmailDailyCap: int(process.env.GMAIL_DAILY_CAP, 400),
     appUrl: process.env.NEXT_PUBLIC_APP_URL || "",
     commit: (process.env.VERCEL_GIT_COMMIT_SHA || "dev").slice(0, 7),
   };

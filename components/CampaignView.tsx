@@ -52,6 +52,14 @@ export default function CampaignView({ id }: { id: string }) {
       setLast(await r.json()); setBody(""); await load();
     } finally { setBusy(false); }
   }
+  async function retryFailed() {
+    setBusy(true);
+    try {
+      const j = await (await fetch(`/api/campaigns/${id}/retry`, { method: "POST" })).json();
+      setLast({ retry: j });
+      await load();
+    } finally { setBusy(false); }
+  }
   async function ffwd() {
     setBusy(true);
     try { setLast({ advance: await (await fetch(`/api/campaigns/${id}/advance`, { method: "POST" })).json() }); await load(); } finally { setBusy(false); }
@@ -233,6 +241,7 @@ export default function CampaignView({ id }: { id: string }) {
             <div data-testid="outbox">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-bold">Outbox</h2>
+                {(() => { const bad = emails.filter((e) => e.status === "failed").length; return bad > 0 ? <button data-testid="retry-failed" className="btn" disabled={busy} onClick={retryFailed}>Retry {bad} failed</button> : null; })()}
                 <select data-testid="filter-kind" aria-label="Filter by kind" className="select" value={kind} onChange={(e) => setKind(e.target.value)}>
                   <option value="ALL">All kinds</option>{kinds.map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
@@ -242,7 +251,7 @@ export default function CampaignView({ id }: { id: string }) {
                   <details key={e.id} className="py-2.5 group">
                     <summary className="cursor-pointer text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
                       <b>{e.subject}</b><span className="pill">{e.kind}</span><span className="muted">to {e.to}</span>
-                      <span className={`pill ${e.status === "failed" || e.status === "blocked" ? "pill-REJECTED" : "pill-CONFIRMED"}`}>{e.status}{e.error ? ` · ${e.error}` : ""}</span><span className="muted text-xs">{tm(e.created_at)}</span>
+                      <span className={`pill ${e.status === "failed" || e.status === "blocked" || e.status === "bounced" ? "pill-REJECTED" : e.status === "retried" ? "" : "pill-CONFIRMED"}`}>{e.status}{e.error ? ` · ${e.error}` : ""}</span><span className="muted text-xs">{tm(e.created_at)}</span>
                     </summary>
                     <pre className="mt-2 text-xs codebox p-3">{e.body}</pre>
                   </details>

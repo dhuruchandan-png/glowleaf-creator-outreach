@@ -3,11 +3,13 @@ import { pollInbox } from "../email/gmailInbox";
 import { q } from "../db";
 import { renderSummary } from "../email/templates";
 import { sendEmail } from "../email/send";
+import { retryFailed } from "../email/retry";
+import { setState } from "../state";
 import { FINAL } from "../types";
 import { dispatch } from "./outbound";
 import { invitationsOf, logEvent, saveState, stateOf, summaryLine, type InvRow } from "./repo";
 
-export interface TickResult { ok: true; reminders: number; no_response: number; summaries: number; inbound?: { handled: number; unmatched: number; error?: string } }
+export interface TickResult { ok: true; reminders: number; no_response: number; summaries: number; retried?: number; inbound?: { handled: number; unmatched: number; bounced: number; error?: string } }
 const mins = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 60000;
 
 /** Idempotent and safe to run in parallel: every transition is an optimistic-locked update. */
@@ -16,8 +18,12 @@ export async function runTick(now = new Date(), campaignId?: string): Promise<Ti
   const res: TickResult = { ok: true, reminders: 0, no_response: 0, summaries: 0 };
   if (c.emailMode === "gmail") {
     const p = await pollInbox();
-    if (p.polled) res.inbound = { handled: p.handled, unmatched: p.unmatched, error: p.error };
+    if (p.polled) res.inbound = { handled: p.handled, unmatched: p.unmatched, bounced: p.bounced, error: p.error };
   }
+  // Self-heal sends that failed (token hiccup, 429, brief outage). A failure here must never stop the state machine.
+  try { const r = await retryFailed({ campaignId, auto: true }); if (r.retried) res.retried = r.retried; }
+  catch (e) { console.error("auto retry failed", e); }
+  if (!campaignId) await setState("last_tick").catch((e) => console.error("could not record tick", e));
   const camps = await q<{ id: string; deadline_at: Date | null }>(
     `select id, deadline_at from campaigns where status='ACTIVE' ${campaignId ? "and id=$1" : ""}`,
     campaignId ? [campaignId] : [],
