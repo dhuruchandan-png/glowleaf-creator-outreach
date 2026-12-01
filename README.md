@@ -85,16 +85,13 @@ See `.env.example`. `DATABASE_URL` (Neon), `NEXT_PUBLIC_APP_URL`, `GEMINI_API_KE
 
 ## Scheduler
 
-Timers run from `GET|POST /api/cron/tick` (needs `Authorization: Bearer $CRON_SECRET` or `?key=`). Three callers keep it timely: a lazy tick on every campaign read, a daily Vercel cron (`vercel.json`, backup), and an every-minute external ping. Neon has no bundled scheduler call, so use one of:
+Timers run from `GET|POST /api/cron/tick` (needs `Authorization: Bearer $CRON_SECRET` or `?key=`). Three callers keep it timely:
 
-- Neon `pg_cron` + `pg_net` (if enabled on your project):
-  ```sql
-  select cron.schedule('glowleaf-tick', '* * * * *', $$
-    select net.http_post(url := 'https://<APP>/api/cron/tick',
-      headers := jsonb_build_object('Authorization','Bearer <CRON_SECRET>','Content-Type','application/json'),
-      body := '{}'::jsonb) $$);
-  ```
-- or any free pinger (cron-job.org, GitHub Actions schedule) hitting the same URL every minute.
+1. **Vercel Schedule** in `vercel.json`: every 15 minutes. On the Hobby plan this is the floor: Vercel adds a fixed 15-minute jitter, so a run lands anywhere in each 15-minute window (gaps of 0 to about 30 minutes), and a faster cadence fails the build with `schedules_jitter_exceeds_cadence`. A Vercel Pro plan allows `* * * * *` as a cron entry. Vercel sends `Authorization: Bearer $CRON_SECRET` itself.
+2. A **lazy tick** on every campaign read, so an open campaign page is always current.
+3. A GitHub Actions ping (`.github/workflows/tick.yml`) as a best-effort extra. GitHub runs it far less often than its 5-minute schedule suggests.
+
+A tick every minute would also keep the Neon free-plan database awake around the clock (about 180 of the 100 included compute-hours a month), so 15 minutes is also the sensible cadence on the free plan. `/readiness` shows when the last tick ran.
 
 ## Resend inbound
 
