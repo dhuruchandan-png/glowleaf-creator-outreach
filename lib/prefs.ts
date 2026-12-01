@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export interface Prefs { theme: string; density: "comfy" | "compact"; refresh: number; sort: string; hints: boolean; motion: boolean }
-export const DEFAULT_PREFS: Prefs = { theme: "glow", density: "comfy", refresh: 15, sort: "newest", hints: true, motion: true };
+export const DEFAULT_PREFS: Prefs = { theme: "retro", density: "comfy", refresh: 15, sort: "newest", hints: true, motion: true };
 const KEY = "glow-prefs";
 
 export function applyPrefs(p: Prefs) {

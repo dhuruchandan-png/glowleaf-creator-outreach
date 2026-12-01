@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 
 export const THEMES = [
+  { id: "retro", label: "Retro PC" },
   { id: "glow", label: "Glow Beige" },
   { id: "midnight", label: "Midnight" },
   { id: "rose", label: "Rose" },
@@ -10,8 +11,8 @@ export const THEMES = [
 ];
 
 export default function ThemeSwitcher() {
-  const [theme, setTheme] = useState("glow");
-  useEffect(() => { setTheme(document.documentElement.dataset.theme || "glow"); }, []);
+  const [theme, setTheme] = useState("retro");
+  useEffect(() => { setTheme(document.documentElement.dataset.theme || "retro"); }, []);
   function pick(id: string) {
     setTheme(id);
     document.documentElement.dataset.theme = id;

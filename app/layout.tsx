@@ -12,7 +12,7 @@ const THEME_SCRIPT = `try{var d=document.documentElement,p=JSON.parse(localStora
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const c = cfg();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="retro" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body className="min-h-screen md:flex">
         <Sidebar commit={c.commit} />

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root, [data-theme="glow"] { --bg:#f6f1e7; --surface:#fffdf8; --ink:#1b1a17; --muted:#6f685a; --line:#e4dccb; --accent:#1b1a17; --accent-ink:#f6f1e7; --hero-a:#f3e3c3; --hero-b:#f7c9b6; --shadow:0 1px 2px rgba(27,26,23,.06),0 8px 24px rgba(27,26,23,.06); --danger:#b42318; --danger-bg:#fdecea; }
+[data-theme="retro"] { --bg:#cfc8f0; --surface:#f4f1ff; --ink:#1d1b4a; --muted:#5b5896; --line:#1d1b4a; --accent:#2b3fd6; --accent-ink:#ffffff; --hero-a:#ffd3ec; --hero-b:#c9f3e4; --shadow:4px 4px 0 #1d1b4a; --danger:#b3003c; --danger-bg:#ffd9e6; }
 [data-theme="midnight"] { --bg:#0e1117; --surface:#161b25; --ink:#e8ecf4; --muted:#8b95a8; --line:#263041; --accent:#7c9cff; --accent-ink:#0b1020; --hero-a:#1c2540; --hero-b:#2a1f45; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); --danger:#ff8a80; --danger-bg:#3a1d1f; }
 [data-theme="rose"] { --bg:#fdf1f3; --surface:#ffffff; --ink:#3a1520; --muted:#8a5a66; --line:#f2d3da; --accent:#d6336c; --accent-ink:#ffffff; --hero-a:#ffd6e0; --hero-b:#ffe9c7; --shadow:0 1px 2px rgba(214,51,108,.08),0 8px 24px rgba(214,51,108,.10); --danger:#b42318; --danger-bg:#fdecea; }
 [data-theme="forest"] { --bg:#eef3ec; --surface:#fbfdf9; --ink:#14261a; --muted:#5b705f; --line:#d2e0cf; --accent:#1f6f43; --accent-ink:#ffffff; --hero-a:#cfe8d2; --hero-b:#f2efc4; --shadow:0 1px 2px rgba(20,38,26,.06),0 8px 24px rgba(20,38,26,.08); --danger:#b42318; --danger-bg:#fdecea; }
@@ -63,3 +64,44 @@ pre { white-space: pre-wrap; word-break: break-word; }
 .stage { border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; background: var(--surface); }
 .stage.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
 .dot { width: .7rem; height: .7rem; border-radius: 999px; display: inline-block; }
+
+/* ---- Retro PC theme: beveled windows, title bars, dithered desktop, scanlines. Original artwork, inspired by 90s desktop UIs. ---- */
+[data-theme="retro"] body { font-family: "Courier New", ui-monospace, Menlo, monospace; letter-spacing: .01em;
+  background-color: var(--bg);
+  background-image: radial-gradient(#b6aee6 1px, transparent 1.4px), radial-gradient(#ffd3ec 1px, transparent 1.4px);
+  background-size: 6px 6px; background-position: 0 0, 3px 3px; }
+[data-theme="retro"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; background: repeating-linear-gradient(0deg, rgba(29,27,74,.045) 0 1px, transparent 1px 3px); }
+[data-theme="retro"] h1, [data-theme="retro"] h2, [data-theme="retro"] h3 { letter-spacing: -.01em; }
+[data-theme="retro"] h1 { text-transform: uppercase; text-shadow: 2px 2px 0 #ffd3ec, 4px 4px 0 #9aa6ff; }
+[data-theme="retro"] .card, [data-theme="retro"] .hero, [data-theme="retro"] .stage, [data-theme="retro"] .side, [data-theme="retro"] .tile, [data-theme="retro"] .codebox {
+  border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--shadow), inset 2px 2px 0 #fff, inset -2px -2px 0 #b9b3e0; }
+[data-theme="retro"] .card, [data-theme="retro"] .hero { position: relative; padding-top: 2.5rem !important; overflow: hidden; }
+[data-theme="retro"] .card::before, [data-theme="retro"] .hero::before { content: "▪ glowleaf.exe"; position: absolute; inset: 0 0 auto 0; height: 1.65rem; padding: 0 .6rem; display: flex; align-items: center; font-size: .72rem; font-weight: 700; color: #fff; letter-spacing: .06em; text-transform: lowercase;
+  background: linear-gradient(90deg, #2b3fd6, #7a5cf0 60%, #ff7ac8); border-bottom: 2px solid var(--ink); }
+[data-theme="retro"] .card::after, [data-theme="retro"] .hero::after { content: "_  □  ×"; position: absolute; top: .18rem; right: .45rem; font-size: .72rem; font-weight: 700; color: var(--ink); letter-spacing: .15em; background: #f4f1ff; border: 2px solid var(--ink); padding: 0 .3rem; line-height: 1rem; white-space: pre; }
+[data-theme="retro"] .kpi { padding-top: 2.4rem !important; }
+[data-theme="retro"] .hero { background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); }
+[data-theme="retro"] .side { border-width: 0 2px 0 0; box-shadow: 4px 0 0 var(--ink); background: #e7e2ff; }
+@media (max-width: 767px) { [data-theme="retro"] .side { border-width: 0 0 2px 0; box-shadow: 0 4px 0 var(--ink); } }
+[data-theme="retro"] .btn, [data-theme="retro"] .btn-ghost, [data-theme="retro"] .seg, [data-theme="retro"] .input, [data-theme="retro"] .select, [data-theme="retro"] .navlink {
+  border-radius: 0; border: 2px solid var(--ink); box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #b9b3e0, 2px 2px 0 var(--ink); }
+[data-theme="retro"] .btn { background: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+[data-theme="retro"] .btn-ghost, [data-theme="retro"] .seg { background: #e7e2ff; }
+[data-theme="retro"] .btn:active:not(:disabled), [data-theme="retro"] .btn-ghost:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: inset 2px 2px 0 #8d86c9, 0 0 0 var(--ink); }
+[data-theme="retro"] .btn:hover:not(:disabled) { transform: none; filter: brightness(1.1); }
+[data-theme="retro"] .input, [data-theme="retro"] .select { background: #fff; box-shadow: inset 2px 2px 0 #b9b3e0; }
+[data-theme="retro"] .navlink { border-color: transparent; box-shadow: none; }
+[data-theme="retro"] .navlink[aria-current="page"] { border-color: var(--ink); box-shadow: inset 2px 2px 0 rgba(255,255,255,.35), 2px 2px 0 var(--ink); }
+[data-theme="retro"] .pill, [data-theme="retro"] .avatar, [data-theme="retro"] .switch, [data-theme="retro"] .switch::after, [data-theme="retro"] .bar, [data-theme="retro"] .bar > i { border-radius: 0; }
+[data-theme="retro"] .pill { border: 1.5px solid var(--ink); text-transform: uppercase; font-size: .62rem; }
+[data-theme="retro"] .avatar { border: 2px solid var(--ink); background: #ff7ac8; color: var(--ink); }
+[data-theme="retro"] .bar { border: 2px solid var(--ink); height: 12px; background: #fff; }
+[data-theme="retro"] .bar > i { background: repeating-linear-gradient(90deg, var(--accent) 0 8px, #7a5cf0 8px 10px); }
+[data-theme="retro"] .tab[aria-selected="true"] { border-color: var(--accent); }
+[data-theme="retro"] th { border-bottom: 2px solid var(--ink); }
+[data-theme="retro"] td { border-bottom: 1px dashed #9a94d6; }
+[data-theme="retro"] .stage.on, [data-theme="retro"] .tile[aria-pressed="true"] { background: #fff6b8; box-shadow: var(--shadow), 0 0 0 0 transparent; }
+[data-theme="retro"] [data-motion="on"] .fade-in, [data-theme="retro"][data-motion="on"] .fade-in { animation: step .35s steps(5) both; }
+@keyframes step { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+[data-theme="retro"][data-motion="off"] body::after { display: none; }
+[data-theme="retro"] .kpi::after { display: none; }
