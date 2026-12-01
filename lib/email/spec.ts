@@ -1,4 +1,4 @@
-import { inr, renderCreatorEmail, renderEscalation, renderFileError, renderSummary, type Ctx, type Rendered } from "./templates";
+import { firstName, inr, niceDate, renderCreatorEmail, renderEscalation, renderFileError, renderSummary, type Ctx, type Rendered } from "./templates";
 
 /** What the brief (§10) fixes for every email, plus the house copy rules. Used by the tests and by the /emails preview. */
 export type SpecKind = "INVITE" | "CONFIRM" | "COUNTER_MAX" | "POLITE_NO" | "CLARIFY" | "REMINDER" | "HOLDING" | "ESCALATION" | "SUMMARY" | "FILE_ERROR";
@@ -44,12 +44,12 @@ export const expectedSubject = (kind: SpecKind, c: Ctx, fee = 12000): string | n
 } as Record<SpecKind, string | null>)[kind];
 
 export const requiredPhrases = (kind: SpecKind, c: Ctx, fee = 12000): string[] => ({
-  INVITE: ["Reply yes to confirm, or tell us your fee.", c.deliverables, c.deadline, inr(c.standard_fee), c.campaign, `Hi ${c.name}`],
-  CONFIRM: [inr(fee), c.deliverables, c.deadline, "brand manager"],
+  INVITE: ["Reply yes to confirm, or tell us your fee.", c.deliverables, niceDate(c.deadline), inr(c.standard_fee), c.campaign, `Hi ${firstName(c.name)},`],
+  CONFIRM: [inr(fee), c.deliverables, niceDate(c.deadline), "brand manager"],
   COUNTER_MAX: [`The most we can offer for this campaign is ${inr(c.max_fee)}. Reply yes to confirm.`],
   POLITE_NO: [`${inr(c.max_fee)} is our limit for this campaign`, "can't go ahead this time", "work together again"],
-  CLARIFY: [inr(c.current_offer), c.deliverables, c.deadline, "Could you reply with yes, no, or the fee you'd like?"],
-  REMINDER: [inr(c.current_offer)],
+  CLARIFY: [inr(c.current_offer), c.deliverables, niceDate(c.deadline), "Could you reply with yes, no, or the fee you'd like?"],
+  REMINDER: [inr(c.current_offer), c.deliverables],
   HOLDING: ["Thanks. I've passed your question about exclusivity to our brand manager, who will get back to you directly."],
   ESCALATION: [c.name, c.creator_email, c.campaign, c.deliverables, inr(c.standard_fee), inr(c.max_fee), SAMPLE_QUOTE, "The system has not agreed to or refused this. Please reply to the creator directly."],
   SUMMARY: SAMPLE_SUMMARY,
@@ -61,7 +61,8 @@ const FORBIDDEN: Partial<Record<SpecKind, [string, RegExp]>> = {
   HOLDING: ["Neither agrees nor refuses", /\bconfirm|\bagree|can't go ahead|decline|unfortunately/i],
 };
 const CREATOR_KINDS: SpecKind[] = ["INVITE", "CONFIRM", "COUNTER_MAX", "POLITE_NO", "CLARIFY", "REMINDER", "HOLDING"];
-const FILLER = /hope this (email|message) finds you|thrilled|delighted|excited to|don'?t hesitate|feel free to|circle back|touch base|valued partner|reach out|synerg|warm regards/i;
+const FILLER = /hope (this|you)|thrilled|delighted|excited|don'?t hesitate|feel free|circle back|touch base|valued|reach(ing)? out|synerg|(warm|kind|best) regards|on the same page|we'd love|wonderful|please note|rest assured/i;
+const bodyOf = (text: string) => text.split("\n\n").slice(1, -1); // between the greeting and the sign-off
 
 export interface Check { label: string; ok: boolean }
 
@@ -81,8 +82,11 @@ export function checkEmail(kind: SpecKind, r: Rendered, c: Ctx = SAMPLE, fee = 1
     out.push({ label: "No exclamation marks", ok: !/!/.test(r.text) });
     out.push({ label: "No em dashes in the body", ok: !/—/.test(r.text) });
     out.push({ label: "No filler phrases", ok: !FILLER.test(r.text) });
-    out.push({ label: "Short: 110 words or fewer", ok: r.text.split(/\s+/).filter(Boolean).length <= 110 });
-    out.push({ label: "HTML version carries the same name and amounts", ok: r.html.includes(c.name) && [...r.text.matchAll(/₹[\d,]+/g)].every((m) => r.html.includes(m[0])) });
+    const body = bodyOf(r.text);
+    out.push({ label: "Reads like a short note: one or two paragraphs, 60 words or fewer", ok: body.length >= 1 && body.length <= 2 && body.join(" ").split(/\s+/).filter(Boolean).length <= 60 });
+    out.push({ label: "Plain prose: no bullets, no label lists", ok: !/^\s*([-*•]|\w[\w ]{0,20}:\s)/m.test(body.join("\n")) });
+    out.push({ label: "Greets by first name and signs off as the team", ok: r.text.startsWith(`Hi ${firstName(c.name)},\n\n`) && r.text.endsWith("\n\nBest,\nGlowleaf Partnerships") });
+    out.push({ label: "HTML version carries the same name and amounts", ok: r.html.includes(firstName(c.name)) && [...r.text.matchAll(/₹[\d,]+/g)].every((m) => r.html.includes(m[0])) });
   }
   if (kind === "SUMMARY") out.push({ label: "Text body is exactly the summary lines, nothing else", ok: r.text === SAMPLE_SUMMARY.join("\n") });
   return out;

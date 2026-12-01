@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { checkEmail, expectedSubject, renderSample, SAMPLE, SPEC_KINDS } from "@/lib/email/spec";
-import { renderCreatorEmail, renderEscalation, renderFileError, renderSummary, fileErrorSubject, inr } from "@/lib/email/templates";
+import { renderCreatorEmail, renderEscalation, renderFileError, renderSummary, fileErrorSubject, firstName, inr, niceDate } from "@/lib/email/templates";
+
+describe("the wording itself", () => {
+  it("invite reads like a short note", () => {
+    expect(renderSample("INVITE").text).toBe(
+      "Hi Riya,\n\n" +
+      "Glowleaf is lining up creators for the Glow Serum Launch, and we'd like you to make 1 Reel and 2 Stories for it, posted by 15 December 2026. We're offering ₹10,000. Reply yes to confirm, or tell us your fee.\n\n" +
+      "Best,\nGlowleaf Partnerships");
+  });
+  it("confirmation and counter", () => {
+    expect(renderSample("CONFIRM").text).toBe("Hi Riya,\n\nThat's confirmed, thanks. ₹12,000 for 1 Reel and 2 Stories on the Glow Serum Launch, posted by 15 December 2026. Our brand manager will be in touch with the next steps.\n\nBest,\nGlowleaf Partnerships");
+    expect(renderSample("COUNTER_MAX").text).toBe("Hi Riya,\n\nThanks for coming back to us. The most we can offer for this campaign is ₹14,000. Reply yes to confirm.\n\nBest,\nGlowleaf Partnerships");
+  });
+  it("escalation is three short lines, the quote untouched, and makes no assumption about the creator's gender", () => {
+    const t = renderSample("ESCALATION").text;
+    expect(t).toBe('Riya Kapoor <riya.kapoor@example.com> replied on INV-001 (Glow Serum Launch, 1 Reel and 2 Stories) asking about exclusivity and using the content in ads.\n\nThey wrote: "Yes, but I need exclusivity and to reuse it in ads"\n\nThe current offer is ₹10,000 and the approved maximum is ₹14,000. The system has not agreed to or refused this. Please reply to the creator directly.');
+    expect(t).not.toMatch(/\b(she|he|her|his|him)\b/i);
+  });
+  it("greets by first name and formats dates the way a person writes them", () => {
+    expect(["Riya Kapoor", "Dr Mehta", "RIYA KAPOOR", "meera", "", "  Ana  Maria "].map(firstName)).toEqual(["Riya", "Dr Mehta", "Riya", "meera", "there", "Ana"]);
+    expect(niceDate("2026-12-05")).toBe("5 December 2026");
+    expect(niceDate("2026-02-30")).toBe("2026-02-30"); // not a real date: left exactly as the file gave it
+    expect(niceDate("next Friday")).toBe("next Friday");
+  });
+});
 
 describe("every email meets the brief and the copy rules", () => {
   for (const kind of SPEC_KINDS) {

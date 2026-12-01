@@ -129,7 +129,7 @@ Without a verified domain Resend only delivers to the account owner's address. U
 - `npm test` includes 640 seeded negotiation trials (`lib/trials.ts`). `npm run trials -- <BASE_URL> 600 [rules|ai]` replays them against a live deployment.
 
 ## Email copy and delivery
-- **Copy.** Subjects and key sentences are fixed by the brief (§10) and checked in `lib/email/spec.ts`; everything around them is written to read like a person: one ask per email, no filler openers, no exclamation marks or em dashes in bodies, 110 words or fewer. `/emails` shows every email as the recipient sees it with the live check results; `tests/templates.test.ts` enforces the same rules.
+- **Copy.** Subjects and key sentences are fixed by the brief (§10) and checked in `lib/email/spec.ts`; everything around them is written to read like a short note a person would type: a first-name greeting, one or two sentences, a sign-off, 60 words or fewer, no bullet blocks, no filler openers, no exclamation marks or em dashes. `/emails` shows every email as the recipient sees it with the live check results; `tests/templates.test.ts` enforces the same rules.
 - **Retry.** A failed send is recorded with its reason, retried automatically by the scheduler (3 attempts, one minute apart at least), and can be retried by hand from a campaign's Outbox. Each failed row is claimed atomically first, so nothing is sent twice, and the do-not-contact guard still applies.
 - **Bounces.** Gmail failure notices that name an address we sent to mark that email `bounced` (nothing from the notice is stored). The invitation then ends as NO_RESPONSE on its timers.
 - **Send cap.** `GMAIL_DAILY_CAP` (default 400) stops sending with a clear `DAILY_CAP_REACHED` error before Gmail throttles the mailbox.
