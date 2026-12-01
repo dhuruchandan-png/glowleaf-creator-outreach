@@ -15,7 +15,7 @@ export default function ThemeSwitcher() {
   function pick(id: string) {
     setTheme(id);
     document.documentElement.dataset.theme = id;
-    try { localStorage.setItem("glow-theme", id); } catch { /* private mode: theme just won't persist */ }
+    try { localStorage.setItem("glow-theme", id); const p = JSON.parse(localStorage.getItem("glow-prefs") || "{}"); localStorage.setItem("glow-prefs", JSON.stringify({ ...p, theme: id })); } catch { /* private mode: theme just won't persist */ }
   }
   return (
     <label className="flex items-center gap-2 text-xs muted">

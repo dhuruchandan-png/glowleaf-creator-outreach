@@ -123,3 +123,7 @@ Without a verified domain Resend only delivers to the account owner's address. U
 - Resend calls are paced ≥ 600 ms per instance, not globally.
 - If every summary send fails, the campaign reopens and the next tick retries; a partial failure is logged in the outbox but not retried.
 - No manager decision workflow for escalations by design: she replies to the creator herself.
+
+## Dashboard, walkthrough and trials
+- `/dashboard` live KPIs, outcome mix, activity (from `/api/stats`); `/settings` theme, density, animations, auto-refresh (browser-only); `/how-it-works` stepper plus a reply playground (`POST /api/explain`, stateless).
+- `npm test` includes 640 seeded negotiation trials (`lib/trials.ts`). `npm run trials -- <BASE_URL> 600 [rules|ai]` replays them against a live deployment.

@@ -27,3 +27,12 @@ describe("extractFeeCandidates", () => {
     expect(extractFeeCandidates("₹14,000 works").map((c) => c.value)).toEqual([14000]);
   });
 });
+
+describe("rival offer wording", () => {
+  it("keeps the creator's own fee after a rival offer in an earlier clause", async () => {
+    const { extractFeeCandidates } = await import("../lib/fees");
+    expect(extractFeeCandidates("Another brand offered 25000 but I'd do it for 15,000").map((c) => c.value)).toEqual([15000]);
+    expect(extractFeeCandidates("Another brand offered 25000, so I need 20000").map((c) => c.value)).toEqual([20000]);
+    expect(extractFeeCandidates("Another brand offered 25000").map((c) => c.value)).toEqual([]);
+  });
+});

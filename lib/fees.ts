@@ -83,7 +83,9 @@ export function extractFeeCandidates(text: string): FeeCandidate[] {
     if (!explicit && value < 1000) continue;
     if (!explicit && value >= 1990 && value <= 2100) continue; // a year
     if (value <= 0) continue;
-    if (RIVAL_BEFORE.test(text.slice(Math.max(0, idx - 40), idx))) continue;
+    // Only the clause this number sits in counts: "another brand offered 25000 but I'd do 15000" keeps 15000.
+    const clause = text.slice(Math.max(0, idx - 40), idx).split(/[.;,!?]|\b(?:but|however|though|although|yet)\b/i).pop() ?? "";
+    if (RIVAL_BEFORE.test(clause)) continue;
     out.push({ value, quote, index: idx });
   }
   return out;

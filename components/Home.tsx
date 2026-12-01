@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePrefs } from "@/lib/prefs";
 
 interface Err { code?: string; message: string }
 interface Camp { id: string; created_at: string; file_name: string; status: string; invitations: number; error_count: number }
@@ -14,6 +15,7 @@ const STEPS = [
 
 export default function Home() {
   const router = useRouter();
+  const { prefs } = usePrefs();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -25,6 +27,7 @@ export default function Home() {
   const [fixture, setFixture] = useState("sample_4_invites.xlsx");
   const [filter, setFilter] = useState("ALL");
   const [sort, setSort] = useState("newest");
+  useEffect(() => { setSort(prefs.sort); }, [prefs.sort]);
 
   const load = useCallback(async () => {
     try { setCamps((await (await fetch("/api/campaigns")).json()).campaigns ?? []); }
