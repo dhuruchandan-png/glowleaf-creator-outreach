@@ -110,9 +110,12 @@ export function parseGmailMessage(id: string, m: { payload?: Part }): InboundMai
     body: bodyOf(m.payload ?? {}, "text/plain") || html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(),
   };
 }
-export async function listInbound(): Promise<InboundMail[]> {
-  const { email } = await accessToken();
-  const list = await gm(`/messages?${new URLSearchParams({ q: `in:inbox newer_than:7d -from:${email}`, maxResults: "40" })}`);
+/** Only mail FROM the given creator addresses is ever searched or fetched; the rest of the mailbox is never read. */
+export async function listInbound(from: string[]): Promise<InboundMail[]> {
+  if (!from.length) return [];
+  const addrs = from.filter((a) => /^[^\s()"]+@[^\s()"]+$/.test(a)).slice(0, 100);
+  if (!addrs.length) return [];
+  const list = await gm(`/messages?${new URLSearchParams({ q: `in:inbox newer_than:7d (${addrs.map((a) => `from:${a}`).join(" OR ")})`, maxResults: "40" })}`);
   const out: InboundMail[] = [];
   for (const { id } of (list.messages ?? []) as { id: string }[]) {
     if ((await q("select 1 from messages where provider_id=$1", [`gmail:${id}`])).length) continue; // already handled

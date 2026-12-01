@@ -19,6 +19,7 @@ import { FIXTURES } from "@/lib/fixtures";
 
 const b64u = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sentRaw: string[] = [];
+const listQueries: string[] = [];
 const header = (raw: string, name: string) => {
   const m = Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8").match(new RegExp(`^${name}: (.*)$`, "mi"))?.[1] ?? "";
   const enc = m.match(/^=\?UTF-8\?B\?(.*)\?=$/);
@@ -34,6 +35,7 @@ beforeAll(async () => {
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
     if (u.includes("oauth2.googleapis.com/token")) return ok({ access_token: "tok", expires_in: 3600 });
     if (u.endsWith("/messages/send")) { sentRaw.push(JSON.parse(String(init?.body)).raw); return ok({ id: `sent-${sentRaw.length}` }); }
+    if (u.includes("/messages?")) { listQueries.push(decodeURIComponent(new URL(u).searchParams.get("q") ?? "")); }
     if (u.includes("/messages?")) return ok({ messages: Object.keys(inbox).map((id) => ({ id })) });
     const id = u.match(/\/messages\/([^?]+)\?/)?.[1];
     if (id && inbox[id]) return ok(gmailMsg(inbox[id]));
@@ -78,6 +80,9 @@ describe("Gmail send and receive through the agentic flow", () => {
 
   it("invites go out through Gmail, replies are read back and decided, strangers are ignored, nothing repeats", async () => {
     await q("insert into oauth_tokens(provider,email,refresh_token) values ('google','manager@gmail.test','rt')");
+    // no campaigns yet: the mailbox must not be searched at all
+    expect(await pollInbox()).toMatchObject({ polled: false });
+    expect(listQueries).toHaveLength(0);
     const up = await createFromFile(FIXTURES["sample_4_invites.xlsx"]() as Buffer, "sample_4_invites.xlsx");
     if (!up.ok) throw new Error("rejected");
     const cid = up.campaign_id;
@@ -96,6 +101,10 @@ describe("Gmail send and receive through the agentic flow", () => {
     const before = sentRaw.length;
     const p = await pollInbox();
     expect(p).toMatchObject({ polled: true, handled: 2, unmatched: 1 });
+    // the search is limited to the creators we wrote to
+    expect(listQueries).toHaveLength(1);
+    expect(listQueries[0]).toMatch(/^in:inbox newer_than:7d \(from:[^ ]+( OR from:[^ ]+)*\)$/);
+    expect(listQueries[0]).toContain(`from:${(await q<{ email: string }>("select email from creators where campaign_id=$1 limit 1", [cid]))[0].email.toLowerCase()}`);
 
     const after = Object.fromEntries((await invitationsOf(cid)).map((i) => [i.invite_id, i]));
     expect(after["INV-001"]).toMatchObject({ status: "CONFIRMED", agreed_fee: 12000 });
