@@ -36,15 +36,17 @@ async function tokenCall(body: Record<string, string>) {
   const res = await fetch(TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, ...body }), signal: AbortSignal.timeout(15000) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Google token error: ${j.error_description || j.error || res.status}`);
-  return j as { access_token: string; refresh_token?: string; expires_in: number };
+  return j as { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
 }
 
 export async function completeConnect(code: string, origin: string): Promise<string> {
   const t = await tokenCall({ code, grant_type: "authorization_code", redirect_uri: redirectUri(origin) });
+  const missing = SCOPES.filter((x) => !(t.scope ?? "").split(" ").includes(x));
+  if (missing.length) throw new Error(`Google did not grant: ${missing.map((m) => m.split("/").pop()).join(", ")}. On the consent screen tick BOTH Gmail permissions, then connect again.`);
   if (!t.refresh_token) throw new Error("Google did not return a refresh token. Remove the app at myaccount.google.com/permissions and connect again.");
   const prof = await fetch(`${GM}/profile`, { headers: { authorization: `Bearer ${t.access_token}` }, signal: AbortSignal.timeout(15000) });
   const pj = await prof.json().catch(() => ({}));
-  if (!prof.ok || !pj.emailAddress) throw new Error(`Could not read the Gmail profile: ${pj.error?.message || prof.status}`);
+  if (!prof.ok || !pj.emailAddress) throw new Error(/has not been used|is disabled/i.test(pj.error?.message ?? "") ? `The Gmail API is not enabled in your Google Cloud project. Enable it at https://console.cloud.google.com/apis/library/gmail.googleapis.com and try again.` : `Could not read the Gmail profile: ${pj.error?.message || prof.status}`);
   await q(
     `insert into oauth_tokens(provider,email,refresh_token,access_token,expires_at,scopes) values ('google',$1,$2,$3,now() + ($4 || ' seconds')::interval,$5)
      on conflict (provider) do update set email=$1, refresh_token=$2, access_token=$3, expires_at=now() + ($4 || ' seconds')::interval, scopes=$5, connected_at=now(), last_poll_at=null`,
