@@ -3,7 +3,9 @@ import { cfg } from "../config";
 import { q } from "../db";
 import { renderCreatorEmail, renderFileError } from "../email/templates";
 import { replyToFor, sendBatch, sendEmail } from "../email/send";
+import { friendlyEmailError } from "../emailHealth";
 import { parseRoster } from "../roster";
+import type { RosterWarning } from "../types";
 import { ctxOf, invitationsOf } from "./repo";
 
 export async function createFromFile(buf: Buffer, fileName: string) {
@@ -43,13 +45,19 @@ export async function createFromFile(buf: Buffer, fileName: string) {
     campaign_id: campaignId, invitation_id: i.id, kind: "INVITE" as const, to: i.creator_email,
     replyTo: replyToFor(i.id), rendered: renderCreatorEmail("INVITE", ctxOf(i)),
   })));
+  // Never look like success when the invites did not go out: say so in the response, with what to do.
+  const failed = sent.filter((s) => s.status === "failed");
+  const warnings: RosterWarning[] = [...parsed.warnings];
+  if (failed.length) {
+    warnings.push({ code: "EMAIL_SEND_FAILED", sheet: null, row: null, message: `${failed.length} of ${sent.length} invitation emails could not be sent. ${friendlyEmailError(failed[0].error ?? null)}` });
+  }
   return {
     ok: true as const,
     campaign_id: campaignId,
     status: "ACTIVE" as const,
     invitations: invs.map((i) => ({ invite_id: i.invite_id, creator_id: i.creator_id, creator_email: i.creator_email, offered_fee: i.current_offer, status: i.status })),
     emails_sent: sent.filter((s) => s.status !== "failed" && s.status !== "blocked").length,
-    warnings: parsed.warnings,
+    warnings,
     campaign_url: `${c.appUrl.replace(/\/$/, "")}/campaigns/${campaignId}`,
   };
 }

@@ -58,7 +58,10 @@ export async function runReadiness(opts: { probeAi?: boolean } = {}): Promise<It
     if (c.emailMode !== "gmail") return { status: "info", detail: "Replies come from the inbound webhook (Resend) or the simulator." };
     const row = (await q<{ last_poll_at: Date | null }>("select last_poll_at from oauth_tokens where provider='google'"))[0];
     if (!row) return { status: "fail", detail: "Gmail is not connected, so replies cannot be read." };
-    const active = await n("select count(*) n from campaigns where status='ACTIVE'");
+    // "Checked a minute ago" is no comfort if every check fails: report the outcome of the last check too.
+    const last = (await getState("gmail_poll"))?.value as { ok?: boolean; error?: string | null } | undefined;
+    if (last && last.ok === false) return { status: "fail", detail: `The last inbox check failed: ${last.error ?? "unknown error"}. Replies are not being read.` };
+    const active =await n("select count(*) n from campaigns where status='ACTIVE'");
     if (!row.last_poll_at) return { status: active ? "warn" : "info", detail: active ? "Not polled yet. It runs on the next scheduler tick or when a campaign page is open." : "No active campaign yet. The inbox is only read while a campaign is running." };
     const stale = Date.now() - new Date(row.last_poll_at).getTime() > 30 * 60000;
     return { status: stale && active ? "warn" : "pass", detail: `Last inbox check ${ago(row.last_poll_at)}. Only mail from the creators we wrote to is read.` };

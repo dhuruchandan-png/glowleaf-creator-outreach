@@ -2,6 +2,7 @@ import { q } from "../db";
 import { connection, listBounces, listInbound } from "../google";
 import { matchInvitation, storeUnmatched } from "../engine/match";
 import { handleReply } from "../engine/process";
+import { setState } from "../state";
 
 export interface PollResult { polled: boolean; handled: number; unmatched: number; bounced: number; error?: string }
 const none: PollResult = { polled: false, handled: 0, unmatched: 0, bounced: 0 };
@@ -62,5 +63,7 @@ export async function pollInbox(): Promise<PollResult> {
   }
   try { res.bounced = recipients.length ? await markBounces(recipients) : 0; }
   catch (e) { console.error("bounce check failed", e); res.error ??= e instanceof Error ? e.message : String(e); }
+  // Remember whether reading Gmail worked, so Readiness can say so instead of only "last checked N min ago".
+  await setState("gmail_poll", { ok: !res.error, error: res.error ?? null }).catch((e) => console.error("could not record poll health", e));
   return res;
 }

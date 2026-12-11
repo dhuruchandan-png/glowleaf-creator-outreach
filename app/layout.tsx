@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import EmailBanner from "@/components/EmailBanner";
 import Sidebar from "@/components/Sidebar";
 import { cfg } from "@/lib/config";
 import "./globals.css";
@@ -17,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen md:flex">
         <Sidebar commit={c.commit} />
         <div className="flex-1 min-w-0 flex flex-col">
-        <main className="mx-auto max-w-6xl w-full px-4 md:px-8 py-6 md:py-8 flex-1">{children}</main>
+        <main className="mx-auto max-w-6xl w-full px-4 md:px-8 py-6 md:py-8 flex-1"><EmailBanner />{children}</main>
         <footer data-testid="footer" className="border-t text-xs muted" style={{ borderColor: "var(--line)" }}>
           <div className="mx-auto max-w-6xl px-4 py-4 flex flex-wrap gap-x-6 gap-y-1">
             <span>commit <code data-testid="footer-commit">{c.commit}</code></span>

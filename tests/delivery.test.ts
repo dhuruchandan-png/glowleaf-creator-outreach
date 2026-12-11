@@ -18,6 +18,9 @@ import { sendEmail } from "@/lib/email/send";
 import { runReadiness } from "@/lib/readiness";
 import { SCOPES } from "@/lib/google";
 import { FIXTURES } from "@/lib/fixtures";
+import { emailHealth, friendlyEmailError } from "@/lib/emailHealth";
+import { setState } from "@/lib/state";
+import { GET as healthGet } from "@/app/api/health/route";
 
 const b64u = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 let failSend = false;
@@ -179,5 +182,46 @@ describe("readiness", () => {
     expect(status(await runReadiness(), "max")).toBe("fail");
     await q("update invitations set agreed_fee=null, status='AWAITING_REPLY' where id=$1", [inv.id]);
     expect(status(await runReadiness(), "max")).toBe("pass");
+  });
+});
+
+describe("an outage is loud, and nothing is sent twice after one", () => {
+  it("an upload during an outage says so, and the health record flips both ways", async () => {
+    failSend = true;
+    const r = await createFromFile(FIXTURES["sample_4_invites.xlsx"]() as Buffer, "sample_4_invites.xlsx");
+    if (!r.ok) throw new Error("rejected");
+    expect(r.emails_sent).toBe(0);
+    expect(r.warnings.find((w) => w.code === "EMAIL_SEND_FAILED")?.message).toMatch(/^4 of 4 invitation emails could not be sent\./);
+    expect((await emailHealth())?.ok).toBe(false);
+    const h = await (await healthGet()).json();
+    expect(h.ok).toBe(true); // the app is up
+    expect(h.email).toMatchObject({ ok: false });
+    expect(h.email.message).toMatch(/could not be sent/i);
+
+    failSend = false;
+    await sendEmail({ campaign_id: null, invitation_id: null, kind: "SUMMARY", to: "ok@x.test", rendered: { subject: "Creator outreach summary", text: "x", html: "x" } });
+    expect((await emailHealth())?.ok).toBe(true);
+    expect((await (await healthGet()).json()).email).toMatchObject({ ok: true, message: null });
+  });
+
+  it("explains an expired Google token in plain words", () => {
+    expect(friendlyEmailError("Google token error: Token has been expired or revoked.")).toMatch(/Reconnect Gmail in Settings/);
+    expect(friendlyEmailError("GMAIL_NOT_CONNECTED")).toMatch(/Connect it in Settings/);
+  });
+
+  it("a second summary for the same campaign and manager is blocked, not sent", async () => {
+    const cid = await upload();
+    const send = () => sendEmail({ campaign_id: cid, invitation_id: null, kind: "SUMMARY", to: "mgr@x.test", rendered: { subject: "Creator outreach summary", text: "INV-001 | DECLINED | -", html: "x" } });
+    const before = sends;
+    expect((await send()).status).toBe("sent");
+    expect(await send()).toMatchObject({ status: "blocked", error: "DUPLICATE_SUMMARY" });
+    expect(sends - before).toBe(1);
+  });
+
+  it("Readiness fails the replies check when the last inbox check failed", async () => {
+    await setState("gmail_poll", { ok: false, error: "Token has been expired or revoked." });
+    const items = await runReadiness();
+    expect(items.find((i) => i.id === "replies")).toMatchObject({ status: "fail" });
+    await setState("gmail_poll", { ok: true, error: null });
   });
 });

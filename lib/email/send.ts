@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { gmailSend } from "../google";
+import { noteSend } from "../emailHealth";
 import { cfg } from "../config";
 import { q } from "../db";
 import type { EmailKind } from "../types";
@@ -60,6 +61,11 @@ function payload(o: Outgoing, mode: string) {
 }
 
 async function guardOrNull(o: Outgoing): Promise<Sent | null> {
+  // The brief wants exactly one summary per campaign and manager, whichever path (the tick or a retry) gets there first.
+  if (o.kind === "SUMMARY" && o.campaign_id) {
+    const done = await q("select 1 from emails where campaign_id=$1 and kind='SUMMARY' and lower(to_email)=lower($2) and status in ('sent','logged','redirected') limit 1", [o.campaign_id, o.to]);
+    if (done.length) return { id: await record(o, "blocked", "blocked", o.to, null, "DUPLICATE_SUMMARY"), status: "blocked", subject: o.rendered.subject, error: "DUPLICATE_SUMMARY" };
+  }
   if (!(await blocked(o))) return null;
   const id = await record(o, "blocked", "blocked", o.to, null, "BLOCKED_DNC");
   await q("insert into events(campaign_id,invitation_id,type,detail) values ($1,$2,'BLOCKED_DNC',$3)", [o.campaign_id, o.invitation_id, JSON.stringify({ kind: o.kind, subject: o.rendered.subject })]);
@@ -97,12 +103,14 @@ export async function sendEmail(o: Outgoing): Promise<Sent> {
     if (used >= cfg().gmailDailyCap) {
       const msg = `DAILY_CAP_REACHED: ${used} emails sent in 24 h (cap ${cfg().gmailDailyCap}). Retry later.`;
       console.error("gmail send blocked", msg);
+      await noteSend(false, msg);
       return { id: await record(o, mode, "failed", o.to, null, msg, o.rendered.text), status: "failed", subject: o.rendered.subject, error: msg };
     }
     await pace();
     let err: string | undefined; let id: string | undefined;
     try { const g = await gmailSend({ to: o.to, subject: o.rendered.subject, text: o.rendered.text, html: o.rendered.html, fromName: cfg().from.match(/^([^<]+)</)?.[1]?.trim() }); id = g.id; }
     catch (e) { err = e instanceof Error ? e.message : String(e); console.error("gmail send failed", o.kind, err); }
+    await noteSend(!err, err);
     return { id: await record(o, mode, err ? "failed" : "sent", o.to, id, err ? (err === "GMAIL_NOT_CONNECTED" ? "Gmail is not connected. Connect it in Settings." : err) : null, o.rendered.text), status: err ? "failed" : "sent", subject: o.rendered.subject, error: err };
   }
   const r = await sendOneLive(p);
