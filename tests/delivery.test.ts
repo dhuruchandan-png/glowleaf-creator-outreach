@@ -16,14 +16,15 @@ import { pollInbox } from "@/lib/email/gmailInbox";
 import { retryFailed } from "@/lib/email/retry";
 import { sendEmail } from "@/lib/email/send";
 import { runReadiness } from "@/lib/readiness";
-import { SCOPES } from "@/lib/google";
+import { SCOPES, completeConnect } from "@/lib/google";
 import { FIXTURES } from "@/lib/fixtures";
 import { emailHealth, friendlyEmailError } from "@/lib/emailHealth";
-import { setState } from "@/lib/state";
+import { getState, setState } from "@/lib/state";
 import { GET as healthGet } from "@/app/api/health/route";
 
 const b64u = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 let failSend = false;
+let grantScopes = SCOPES.join(" "); // what Google says the user ticked on the consent screen
 let sends = 0;
 let bounces: Record<string, { from: string; subject: string; body: string }> = {};
 const gmailMsg = (m: { from: string; subject: string; body: string }) => ({ payload: { headers: [{ name: "From", value: m.from }, { name: "Subject", value: m.subject }], mimeType: "text/plain", body: { data: b64u(m.body) } } });
@@ -35,7 +36,11 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
-    if (u.includes("oauth2.googleapis.com/token")) return ok({ access_token: "tok", expires_in: 3600 });
+    if (u.includes("oauth2.googleapis.com/token")) {
+      if (String(init?.body).includes("authorization_code")) return ok({ access_token: "tok2", refresh_token: "rt2", expires_in: 3600, scope: grantScopes });
+      return ok({ access_token: "tok", expires_in: 3600 });
+    }
+    if (u.endsWith("/profile")) return ok({ emailAddress: "new@gmail.test" });
     if (u.endsWith("/messages/send")) {
       if (failSend) return new Response(JSON.stringify({ error: { message: "quota exceeded" } }), { status: 403 });
       sends++; void init; return ok({ id: `sent-${sends}` });
@@ -223,5 +228,24 @@ describe("an outage is loud, and nothing is sent twice after one", () => {
     const items = await runReadiness();
     expect(items.find((i) => i.id === "replies")).toMatchObject({ status: "fail" });
     await setState("gmail_poll", { ok: true, error: null });
+  });
+});
+
+describe("reconnecting Gmail", () => {
+  it("refuses a connection missing a permission and keeps the existing one", async () => {
+    grantScopes = "https://www.googleapis.com/auth/gmail.send"; // the user ticked only one box
+    await expect(completeConnect("code", "http://localhost")).rejects.toThrow(/did not grant: gmail\.readonly.*tick BOTH/);
+    expect((await q<{ email: string }>("select email from oauth_tokens"))[0].email).toBe("manager@gmail.test");
+    grantScopes = SCOPES.join(" ");
+  });
+
+  it("a good reconnect replaces the token and clears the stale outage record", async () => {
+    await setState("email_health", { ok: false, error: "Token has been expired or revoked.", at: new Date().toISOString() });
+    await setState("gmail_poll", { ok: false, error: "Token has been expired or revoked." });
+    expect(await completeConnect("code", "http://localhost")).toBe("new@gmail.test");
+    expect(await emailHealth()).toBeNull();
+    expect(await getState("gmail_poll")).toBeNull();
+    expect((await q<{ email: string; refresh_token: string }>("select email, refresh_token from oauth_tokens"))[0]).toEqual({ email: "new@gmail.test", refresh_token: "rt2" });
+    expect((await (await healthGet()).json()).email).toBeUndefined(); // no banner until a send actually fails
   });
 });

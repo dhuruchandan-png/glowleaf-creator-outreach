@@ -35,6 +35,13 @@ export default function SettingsPanel() {
       <header className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest muted">Preferences</p><h1 className="text-3xl font-extrabold tracking-tight">Dashboard settings</h1></div>
         <span role="status" data-testid="saved" className="text-sm font-semibold" style={{ color: "#1f9d5a", minHeight: "1.2rem" }}>{saved && `✓ ${saved}`}</span></header>
 
+      {/* The Gmail connect result goes at the top, where it cannot be missed. */}
+      {gmMsg && (
+        <div role="status" data-testid="gmail-msg" className="card p-3 text-sm font-semibold" style={{ color: gmMsg.startsWith("error") ? "var(--danger)" : "#1f9d5a" }}>
+          Gmail: {gmMsg.startsWith("connected") ? `✓ ${gmMsg}. Sending is back on.` : gmMsg}
+        </div>
+      )}
+
       <section className="card p-5">
         <h2 className="font-bold">Appearance</h2>
         <p className="text-xs muted mb-3">Stored in this browser only.</p>
@@ -76,7 +83,6 @@ export default function SettingsPanel() {
           <button data-testid="gmail-connect" className="btn" disabled={!gm?.client_configured} onClick={connect}>{gm?.connected ? "Reconnect Gmail" : "Connect Gmail"}</button>
           {gm?.connected && <button data-testid="gmail-disconnect" className="btn-ghost" onClick={disconnect}>Disconnect</button>}
         </div>
-        {gmMsg && <p role="status" data-testid="gmail-msg" className="mt-3 text-sm" style={{ color: gmMsg.startsWith("error") ? "var(--danger)" : "#1f9d5a" }}>{gmMsg}</p>}
       </section>
 
       <section className="card p-5" data-testid="server-config">

@@ -52,6 +52,8 @@ export async function completeConnect(code: string, origin: string): Promise<str
      on conflict (provider) do update set email=$1, refresh_token=$2, access_token=$3, expires_at=now() + ($4 || ' seconds')::interval, scopes=$5, connected_at=now(), last_poll_at=null`,
     [pj.emailAddress, t.refresh_token, t.access_token, String(t.expires_in), SCOPES.join(" ")],
   );
+  // A fresh token ends the outage: drop the old failure records so the banner and Readiness stop blaming the dead token.
+  await q("delete from system_state where key in ('email_health','gmail_poll')");
   return pj.emailAddress as string;
 }
 export const disconnect = () => q("delete from oauth_tokens where provider='google'");
