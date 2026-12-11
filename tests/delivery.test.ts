@@ -21,9 +21,11 @@ import { FIXTURES } from "@/lib/fixtures";
 import { emailHealth, friendlyEmailError } from "@/lib/emailHealth";
 import { getState, setState } from "@/lib/state";
 import { GET as healthGet } from "@/app/api/health/route";
+import { GET as statusGet } from "@/app/api/google/status/route";
 
 const b64u = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 let failSend = false;
+let refreshFails = false; // Google answers invalid_grant: the saved token is dead
 let grantScopes = SCOPES.join(" "); // what Google says the user ticked on the consent screen
 let sends = 0;
 let bounces: Record<string, { from: string; subject: string; body: string }> = {};
@@ -38,6 +40,7 @@ beforeAll(async () => {
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
     if (u.includes("oauth2.googleapis.com/token")) {
       if (String(init?.body).includes("authorization_code")) return ok({ access_token: "tok2", refresh_token: "rt2", expires_in: 3600, scope: grantScopes });
+      if (refreshFails) return new Response(JSON.stringify({ error: "invalid_grant", error_description: "Token has been expired or revoked." }), { status: 400 });
       return ok({ access_token: "tok", expires_in: 3600 });
     }
     if (u.endsWith("/profile")) return ok({ emailAddress: "new@gmail.test" });
@@ -247,5 +250,17 @@ describe("reconnecting Gmail", () => {
     expect(await getState("gmail_poll")).toBeNull();
     expect((await q<{ email: string; refresh_token: string }>("select email, refresh_token from oauth_tokens"))[0]).toEqual({ email: "new@gmail.test", refresh_token: "rt2" });
     expect((await (await healthGet()).json()).email).toBeUndefined(); // no banner until a send actually fails
+  });
+
+  it("the status page says plainly when Google rejects the saved token, and when it was connected", async () => {
+    await q("update oauth_tokens set expires_at = now() - interval '1 minute'"); // force a refresh
+    refreshFails = true;
+    const bad = await (await statusGet()).json();
+    expect(bad.connected).toBe(true); // a token is stored...
+    expect(bad.problem).toMatch(/Reconnect Gmail in Settings/); // ...but it does not work
+    refreshFails = false;
+    const good = await (await statusGet()).json();
+    expect(good.problem).toBeNull();
+    expect(new Date(good.connected_at).getTime()).toBeGreaterThan(Date.now() - 10 * 60_000);
   });
 });

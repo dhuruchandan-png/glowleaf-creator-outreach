@@ -16,7 +16,7 @@ export default function SettingsPanel() {
   const [cfg, setCfg] = useState<Record<string, string | number> | null>(null);
   const [saved, setSaved] = useState("");
   useEffect(() => { fetch("/api/stats").then((r) => r.json()).then((j) => setCfg(j.config)).catch((e) => console.error("config load failed", e)); }, []);
-  const [gm, setGm] = useState<{ client_configured: boolean; connected: boolean; email: string | null; mode: string; last_poll_at: string | null } | null>(null);
+  const [gm, setGm] = useState<{ client_configured: boolean; connected: boolean; email: string | null; mode: string; last_poll_at: string | null; connected_at: string | null; problem: string | null } | null>(null);
   const [gmMsg, setGmMsg] = useState("");
   const loadGm = () => fetch("/api/google/status", { cache: "no-store" }).then((r) => r.json()).then(setGm).catch((e) => console.error("gmail status failed", e));
   useEffect(() => { loadGm(); const m = new URLSearchParams(window.location.search).get("gmail"); if (m) setGmMsg(m); }, []);
@@ -77,8 +77,11 @@ export default function SettingsPanel() {
           <div className="flex justify-between"><dt className="muted">Sending mode</dt><dd className="font-semibold" data-testid="gmail-mode">{gm?.mode ?? "…"}</dd></div>
           <div className="flex justify-between"><dt className="muted">Google client</dt><dd className="font-semibold">{gm ? (gm.client_configured ? "configured" : "missing GOOGLE_CLIENT_ID / SECRET") : "…"}</dd></div>
           <div className="flex justify-between"><dt className="muted">Mailbox</dt><dd className="font-semibold" data-testid="gmail-account">{gm ? (gm.connected ? gm.email : "not connected") : "…"}</dd></div>
+          <div className="flex justify-between"><dt className="muted">Connected since</dt><dd className="font-semibold" data-testid="gmail-since">{gm?.connected_at ? new Date(gm.connected_at).toLocaleString() : "–"}</dd></div>
+          <div className="flex justify-between"><dt className="muted">Google accepts the saved token</dt><dd className="font-semibold" data-testid="gmail-health" style={{ color: gm?.problem ? "var(--danger)" : "#1f9d5a" }}>{gm ? (gm.connected ? (gm.problem ? "No, reconnect needed" : "Yes") : "–") : "…"}</dd></div>
           <div className="flex justify-between"><dt className="muted">Last inbox check</dt><dd className="font-semibold">{gm?.last_poll_at ? new Date(gm.last_poll_at).toLocaleTimeString() : "never"}</dd></div>
         </dl>
+        {gm?.problem && <p role="alert" data-testid="gmail-problem" className="mt-3 text-sm font-semibold" style={{ color: "var(--danger)" }}>{gm.problem}</p>}
         <div className="mt-3 flex gap-2 flex-wrap">
           <button data-testid="gmail-connect" className="btn" disabled={!gm?.client_configured} onClick={connect}>{gm?.connected ? "Reconnect Gmail" : "Connect Gmail"}</button>
           {gm?.connected && <button data-testid="gmail-disconnect" className="btn-ghost" onClick={disconnect}>Disconnect</button>}
